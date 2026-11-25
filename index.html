@@ -245,6 +245,20 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
 .next-step p { margin-top: 5px; }
 .practice-note { color: var(--muted); margin: 0 0 16px; }
 
+.handoff-context {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #eef4eb;
+}
+.handoff-context dt { color: var(--muted); font-size: .95rem; }
+.handoff-context dd { margin: 0 0 4px; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+#share-preview { margin: 18px 0 12px; overflow-wrap: anywhere; }
+#share-preview > p { white-space: pre-wrap; }
+
 </style>
 </head>
 <body>
@@ -353,6 +367,14 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
   const healthKinds = ['hospital', 'pharmacy', 'medicine'];
   kinds.pharmacy = { title: '약 구매·약국 찾기', short: '약 구매·약국', icon: 'pharmacy', hint: '예를 들어, 마포구에서 기침약을 살 약국을 찾고 싶어요.', prompt: '약을 사고 싶어요. 가까운 약국을 찾아주세요.' };
   kinds.medicine = { title: '증상·약 정보 확인', short: '증상·약 정보', icon: 'medicine', hint: '약 이름이나 약사에게 묻고 싶은 증상을 적어 주세요.', prompt: '약사에게 증상과 약에 대해 물어보고 싶어요.' };
+  const helpStages = {
+    choose: '병원·약국 고르기',
+    signup: '회원가입',
+    verify: '본인 인증',
+    entry: '정보 입력',
+    booking: '예약 결과 확인',
+    payment: '결제 확인'
+  };
   const sensitiveFields = ['symptom', 'medicine', 'currentMeds', 'allergy', 'prescription'];
   const healthLabels = { symptom: '어떤 증상이 있나요? (선택)', medicine: '약 이름 (알고 있을 때)', currentMeds: '현재 복용 중인 약 (선택)', allergy: '약 알레르기 (선택)', prescription: '처방전 유무 (선택)', question: '약사에게 물어볼 내용' };
   const statuses = { preparing: '조건 정리 중', waiting: '가족 의견 기다리는 중', advised: '가족 의견 도착', opened: '사이트에서 직접 확인 중', paused: '나중에 이어 하기', completed: '직접 완료 확인함', cancelled: '취소함', archived: '이전 체험 기록' };
@@ -376,10 +398,20 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
     return /가슴.{0,12}(?:심한|심하게|통증)|숨.{0,10}(?:못 쉬|쉬기 어렵|막혀)|호흡곤란|의식.{0,6}(?:없|잃)|갑자기.{0,6}마비/.test(text);
   }
 
-  function sharedFields(fields, includeHealth = false) {
+  function sharedFields(fields, includeHealth = false, includeNotes = false) {
     const result = { ...fields };
+    if (!includeNotes) {
+      delete result.note;
+      delete result.question;
+    }
     if (!includeHealth) for (const key of sensitiveFields) delete result[key];
     return result;
+  }
+
+  function requestContext(data) {
+    const stage = Object.hasOwn(helpStages, data.stage) ? data.stage : '';
+    const place = safeString(data.place, 80).trim();
+    return { stage, place };
   }
 
   function healthOnlyRecord(task) {
@@ -480,15 +512,25 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
     } else if (action === 'request') {
       if (!['preparing', 'advised', 'opened'].includes(next.status)) throw new Error('진행 중인 요청을 먼저 확인해 주세요.');
       if (!payload.consent) throw new Error('공유할 내용에 먼저 동의해 주세요.');
-      next.request = { id: uid(), question: safeString(payload.question, 600).trim() || '이 조건으로 어떻게 진행하면 좋을까요?', fields: sharedFields(next.fields, !!payload.includeHealth), includeHealth: !!payload.includeHealth, createdAt: now, expiresAt: Date.now() + 7 * 86400000 };
+      next.request = {
+        id: uid(),
+        question: safeString(payload.question, 600).trim() || '이 조건으로 어떻게 진행하면 좋을까요?',
+        fields: sharedFields(next.fields, !!payload.includeHealth, !!payload.includeNotes),
+        ...requestContext(payload),
+        resumeStatus: next.status === 'opened' ? 'opened' : 'preparing',
+        includeHealth: !!payload.includeHealth,
+        createdAt: now,
+        expiresAt: Date.now() + 7 * 86400000
+      };
       next.reply = null;
       next.status = 'waiting';
       event('가족에게 보여 줄 요약을 만들었어요.');
     } else if (action === 'revoke') {
       if (!next.request) throw new Error('철회할 요청이 없어요.');
+      const reopen = !next.reply && next.request.resumeStatus === 'opened';
       next.request = null;
       next.reply = null;
-      next.status = 'preparing';
+      next.status = reopen ? 'opened' : 'preparing';
       delete next.previous;
       event('이 앱에서 가족 요청을 철회했어요.');
     } else if (action === 'reply') {
@@ -581,7 +623,11 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
 
   function shareSnapshot(task) {
     if (!task.request) throw new Error('공유에 먼저 동의해 주세요.');
-    return { type: 'request', taskId: task.id, requestId: task.request.id, kind: task.kind, title: task.title, fields: clone(task.request.fields), question: task.request.question, createdAt: task.request.createdAt, expiresAt: task.request.expiresAt };
+    return {
+      type: 'request', taskId: task.id, requestId: task.request.id, kind: task.kind, title: task.title,
+      fields: clone(task.request.fields), question: task.request.question, ...requestContext(task.request),
+      createdAt: task.request.createdAt, expiresAt: task.request.expiresAt
+    };
   }
 
   function encodeLink(data, base) {
@@ -617,7 +663,7 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
     if (!Object.hasOwn(kinds, data.kind) || !data.fields || typeof data.fields !== 'object') throw new Error('요청 내용을 읽을 수 없어요.');
     const fields = {};
     for (const key of fieldKeys(data.kind)) fields[key] = safeString(data.fields[key], 300);
-    return { ...base, kind: data.kind, title: kinds[data.kind].title, fields, question: safeString(data.question, 600), createdAt: safeString(data.createdAt, 60) };
+    return { ...base, kind: data.kind, title: kinds[data.kind].title, fields, question: safeString(data.question, 600), ...requestContext(data), createdAt: safeString(data.createdAt, 60) };
   }
 
   function migrateLegacy(tasks, oldCore) {
@@ -627,7 +673,7 @@ dialog::backdrop { background: #183c3459; backdrop-filter: blur(3px); }
     });
   }
 
-  const api = { kinds, priorities, healthKinds, sensitiveFields, statuses, fieldLabels, sharedFields, healthOnlyRecord, urgentSymptoms, completionOptions, noticeSnapshot, safeString, uid, createTask, detectKind, parseFields, fieldKeys, nextQuestion, updateTask, providerLinks, shareSnapshot, encodeLink, decodeLink, migrateLegacy };
+  const api = { kinds, priorities, helpStages, healthKinds, sensitiveFields, statuses, fieldLabels, sharedFields, healthOnlyRecord, urgentSymptoms, completionOptions, noticeSnapshot, safeString, uid, createTask, detectKind, parseFields, fieldKeys, nextQuestion, updateTask, providerLinks, shareSnapshot, encodeLink, decodeLink, migrateLegacy };
   root.Gyeote = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -820,12 +866,25 @@ function providerSection(task) {
 
 function replyPanel(task) {
   if (!task.reply) return '';
-  return `<section class="state-panel reply-panel"><div class="row between"><h2>가족 의견이 도착했어요</h2>${icon('heart')}</div>${task.reply.via === 'link' ? '<p class="meta">가족 링크로 받은 의견이에요. 보낸 사람과 내용을 확인해 주세요.</p>' : ''}<div class="reply-text">${E(task.reply.text)}</div><div class="row wrap"><button class="btn secondary" data-action="read-reply" data-id="${task.id}">${icon('volume')}의견 듣기</button><button class="text-button" data-action="revoke" data-id="${task.id}">가족 요청 철회</button></div></section>`;
+  const providerIndex = C.providerLinks(task).findIndex(provider => provider.provider === task.openedProvider);
+  const continueButton = providerIndex >= 0
+    ? `<button class="btn primary" data-action="provider" data-id="${task.id}" data-index="${providerIndex}">열어 본 서비스 다시 열기</button>`
+    : '<button class="btn primary" data-action="jump" data-target="visit-provider">이용할 서비스 보기</button>';
+  return `<section class="state-panel reply-panel" id="visit-reply" tabindex="-1">
+    <div class="row between"><h2>가족 의견이 도착했어요</h2>${icon('heart')}</div>
+    ${task.reply.via === 'link' ? '<p class="meta">가족 링크로 받은 의견이에요. 보낸 사람과 내용을 확인해 주세요.</p>' : ''}
+    ${requestContextRows(task.request)}
+    <div class="reply-text">${E(task.reply.text)}</div>
+    <div class="row wrap">${task.status === 'advised' ? continueButton : ''}
+      <button class="btn secondary" data-action="read-reply" data-id="${task.id}">${icon('volume')}의견 듣기</button>
+      <button class="text-button" data-action="revoke" data-id="${task.id}">가족 요청 철회</button>
+    </div>
+  </section>`;
 }
 
 function pendingPanel(task) {
   if (!waiting(task)) return '';
-  return `<section class="state-panel" id="visit-waiting" tabindex="-1"><span class="tag amber">가족 의견 기다리는 중</span><h2>필요한 내용만 준비했어요</h2><p>같은 기기의 자녀용 화면에서 답하거나, 공유 링크를 가족에게 보내세요.</p><div class="row wrap"><button class="btn primary" data-action="request-link" data-id="${task.id}">${icon('link')}가족에게 링크 보내기</button><button class="btn secondary" data-action="role" data-role="child">자녀용에서 답변하기</button></div><button class="text-button" data-action="revoke" data-id="${task.id}">요청을 철회하고 직접 진행하기</button><p class="meta">이미 보낸 링크의 내용은 회수되지 않지만, 철회한 요청의 답변은 이 앱에서 적용되지 않아요.</p></section>`;
+  return `<section class="state-panel" id="visit-waiting" tabindex="-1"><span class="tag amber">가족 의견 기다리는 중</span><h2>필요한 내용만 준비했어요</h2>${requestContextRows(task.request)}<p>같은 기기의 자녀용 화면에서 답하거나, 공유 링크를 가족에게 보내세요.</p><div class="row wrap"><button class="btn primary" data-action="request-link" data-id="${task.id}">${icon('link')}가족에게 링크 보내기</button><button class="btn secondary" data-action="import-link">답변 링크 붙여 넣기</button></div><button class="text-button" data-action="role" data-role="child">이 기기에서 답변하기</button><button class="text-button" data-action="revoke" data-id="${task.id}">요청을 철회하고 직접 진행하기</button><p class="meta">이미 보낸 링크의 내용은 회수되지 않지만, 철회한 요청의 답변은 이 앱에서 적용되지 않아요.</p></section>`;
 }
 
 function openedPanel(task) {
@@ -889,7 +948,7 @@ function nextStepPanel(task) {
   if (task.urgent) return '';
   const steps = {
     preparing: [task.kind === 'hospital' ? '병원 예약 전이에요' : '이용하기 전이에요', '원하는 조건을 확인한 뒤 병원·약국이나 공식 안내를 찾아보세요.', '조건 보기', 'visit-conditions'],
-    advised: ['가족 의견이 왔어요', '가족 의견을 참고해 어르신이 원하는 곳을 선택하세요.', '조건 보기', 'visit-conditions'],
+    advised: ['가족 의견이 왔어요', '답변을 확인하고 하던 일을 이어가세요.', '가족 의견 보기', 'visit-reply'],
     waiting: ['가족 의견을 기다려요', '다른 휴대전화로 보내려면 공유 링크를 사용하세요.', '요청 보기', 'visit-waiting'],
     opened: ['서비스를 열었어요', '실제로 예약하거나 방문을 마친 뒤 결과를 기록하세요.', '다음 할 일 보기', 'visit-opened']
   };
@@ -953,7 +1012,7 @@ function tasksPage() {
 
 function requestCard(snapshot, localTask) {
   const key = snapshot.requestId;
-  return `<article class="family-card" id="family-${E(snapshot.taskId)}"><span class="tag">${localTask ? '이 브라우저에 공유한 요청' : '가족에게 받은 링크'}</span><h2>${E(snapshot.title)}</h2><h3>가족이 물어본 내용</h3><div class="question">${E(snapshot.question)}</div>${planRows(snapshot.kind, snapshot.fields)}<form data-form="advice" data-task="${E(snapshot.taskId)}" data-request="${E(snapshot.requestId)}" data-remote="${!localTask}"><label class="field">어떤 의견을 전하고 싶으세요?<textarea name="advice" rows="4" required maxlength="1200" placeholder="동행 여부나 예약 시간 등 함께 확인할 내용을 적어 주세요.">${E(adviceDrafts[key] || '')}</textarea></label><button class="btn primary full" type="submit">${localTask ? '어르신용 화면에 의견 보내기' : '의견을 담은 답변 링크 만들기'}</button></form><p class="meta" style="margin-top:15px">최종 선택과 실제 사이트의 확인은 어르신이 직접 해요.</p></article>`;
+  return `<article class="family-card" id="family-${E(snapshot.taskId)}"><span class="tag">${localTask ? '이 브라우저에 공유한 요청' : '가족에게 받은 링크'}</span><h2>${E(snapshot.title)}</h2>${requestContextRows(snapshot)}<h3>가족이 물어본 내용</h3><div class="question">${E(snapshot.question)}</div>${planRows(snapshot.kind, snapshot.fields)}<form data-form="advice" data-task="${E(snapshot.taskId)}" data-request="${E(snapshot.requestId)}" data-remote="${!localTask}"><label class="field">어떤 의견을 전하고 싶으세요?<textarea name="advice" rows="4" required maxlength="1200" placeholder="먼저 확인할 내용이나 다음에 누를 버튼을 짧게 알려 주세요.">${E(adviceDrafts[key] || '')}</textarea></label><button class="btn primary full" type="submit">${localTask ? '어르신용 화면에 의견 보내기' : '의견을 담은 답변 링크 만들기'}</button></form><p class="meta" style="margin-top:15px">최종 선택과 실제 사이트의 확인은 어르신이 직접 해요.</p></article>`;
 }
 
 function familyPage() {
@@ -994,8 +1053,66 @@ function showModal(title, content) {
   if (!dialog.open) dialog.showModal();
 }
 
-function askFamily(task, question = '') {
-  showModal('가족에게 무엇을 물어볼까요?', `<p class="modal-copy">공유할 내용을 먼저 살펴보세요. 전체 대화는 포함하지 않아요.</p><div class="shared-summary" id="share-preview"><h3>${E(task.title)}</h3>${planRows(task.kind, C.sharedFields(task.fields))}</div><form data-form="request" data-id="${task.id}"><label class="field">궁금한 점<textarea name="question" required maxlength="600" placeholder="예를 들어, 이 조건으로 어디를 찾아보면 좋을까요?">${E(question || task.request?.question || '')}</textarea></label><label class="consent"><input type="checkbox" name="includeHealth"><span>증상·약 이름·복용약·알레르기도 함께 보여 줄게요. 필요한 경우에만 선택하세요.</span></label><label class="consent"><input type="checkbox" name="consent" required><span>위 조건과 질문을 가족에게 보여 주는 데 동의해요. 공유 링크는 받은 사람이 내용을 볼 수 있어요.</span></label><button class="btn primary full" type="submit">동의하고 요청 만들기</button></form>`);
+function requestContextRows(context) {
+  if (!context) return '';
+  const stage = Object.hasOwn(C.helpStages, context.stage) ? C.helpStages[context.stage] : '';
+  if (!stage && !context.place) return '';
+  return `<dl class="handoff-context">
+    ${stage ? `<dt>도움이 필요한 단계</dt><dd>${E(stage)}</dd>` : ''}
+    ${context.place ? `<dt>확인하려는 곳</dt><dd>${E(context.place)}</dd>` : ''}
+  </dl>`;
+}
+
+function askFamily(task, stage = '') {
+  const suggested = stage ? C.helpStages[stage] + ' 단계에서 어떻게 하면 될까요?' : '';
+  const options = Object.entries(C.helpStages).map(([key, label]) =>
+    `<option value="${key}" ${stage === key ? 'selected' : ''}>${E(label)}</option>`).join('');
+  const hasPrivateNotes = Boolean(task.fields.note || task.fields.question);
+  const hasHealthDetails = C.sensitiveFields.some(key => task.fields[key]);
+  showModal('가족에게 무엇을 물어볼까요?', `
+    <form data-form="request" data-id="${task.id}">
+      <label class="field">도움이 필요한 단계
+        <select name="stage" aria-label="도움이 필요한 단계"><option value="">아직 잘 모르겠어요</option>${options}</select>
+      </label>
+      <label class="field">병원·약국 이름 (선택)
+        <input name="place" maxlength="80" placeholder="가족에게 알려 줄 때만 적으세요">
+      </label>
+      <label class="field">궁금한 점
+        <textarea name="question" maxlength="600" placeholder="예를 들어, 이 병원은 어떻게 예약하나요?">${E(suggested)}</textarea>
+      </label>
+      ${hasHealthDetails ? '<label class="consent"><input type="checkbox" name="includeHealth"><span>증상과 약 관련 정보도 공유해요.</span></label>' : ''}
+      ${hasPrivateNotes ? '<label class="consent"><input type="checkbox" name="includeNotes"><span>그 밖에 원하는 조건과 상담 질문도 공유해요.</span></label>' : ''}
+      <div class="shared-summary" id="share-preview"></div>
+      <p class="meta">인증번호·비밀번호는 적지 마세요. 링크를 받은 사람은 위 내용을 볼 수 있어요.</p>
+      <label class="consent"><input type="checkbox" name="consent" required><span>위 내용을 가족에게 보내는 데 동의해요.</span></label>
+      <button class="btn primary full" type="submit">동의하고 요청 만들기</button>
+    </form>`);
+  refreshRequestPreview(dialog.querySelector('form'), task);
+}
+
+function requestDetails(form) {
+  const data = new FormData(form);
+  return {
+    stage: data.get('stage') || '',
+    place: C.safeString(data.get('place'), 80).trim(),
+    question: C.safeString(data.get('question'), 600).trim(),
+    includeHealth: data.get('includeHealth') === 'on',
+    includeNotes: data.get('includeNotes') === 'on',
+    consent: data.get('consent') === 'on'
+  };
+}
+
+function refreshRequestPreview(form, task) {
+  const data = requestDetails(form);
+  const fields = C.sharedFields(task.fields, data.includeHealth, data.includeNotes);
+  const hasFields = C.fieldKeys(task.kind).some(key => fields[key]);
+  form.querySelector('#share-preview').innerHTML = `
+    <h3>가족에게 보이는 내용</h3>
+    <p>${E(task.title)}</p>
+    ${requestContextRows(data)}
+    <p>${E(data.question || '이 조건으로 어떻게 진행하면 좋을까요?')}</p>
+    ${hasFields ? planRows(task.kind, fields) : ''}
+  `;
 }
 
 function linkModal(url, type) {
@@ -1094,7 +1211,7 @@ function download(name, content) {
 }
 
 function showPrivacy() {
-  showModal('기록과 가족 공유 안내', '<div class="stack"><p>내 대화와 건강 이용 기록은 이 브라우저에 저장돼요. 내보내기 파일로 보관할 수 있어요.</p><p>가족 요청 링크에는 동의한 조건과 질문이 담겨요. 증상·약 이름·복용약·알레르기는 추가 선택한 경우에만 포함해요. 전체 대화와 직접 보관한 사이트 안내는 넣지 않아요.</p><p>링크를 받은 사람은 내용을 읽을 수 있어요. 가족임을 인증하는 기능은 없으니 필요한 정보만 적어 믿을 수 있는 가족에게 보내 주세요.</p><p>요청을 철회해도 이미 전달한 링크의 내용은 회수되지 않아요. 철회하거나 바꾼 요청의 답변은 이 앱에 적용되지 않아요.</p><p>음성 입력은 브라우저가 제공하는 음성 인식 기능을 사용해요. 기기 환경에 따라 인터넷과 마이크 권한이 필요할 수 있어요.</p></div><button class="btn primary full" style="margin-top:25px" data-action="close">확인했어요</button>');
+  showModal('기록과 가족 공유 안내', '<div class="stack"><p>내 대화와 건강 이용 기록은 이 브라우저에 저장돼요. 내보내기 파일로 보관할 수 있어요.</p><p>가족 요청 링크에는 동의한 조건과 질문이 담겨요. 증상·약 이름·복용약·알레르기는 추가 선택한 경우에만 포함해요. 전체 대화와 직접 보관한 사이트 안내는 넣지 않아요. 자유롭게 적은 조건과 상담 질문은 별도로 선택할 때 포함돼요.</p><p>링크를 받은 사람은 내용을 읽을 수 있어요. 가족임을 인증하는 기능은 없으니 필요한 정보만 적어 믿을 수 있는 가족에게 보내 주세요.</p><p>요청을 철회해도 이미 전달한 링크의 내용은 회수되지 않아요. 철회하거나 바꾼 요청의 답변은 이 앱에 적용되지 않아요.</p><p>음성 입력은 브라우저가 제공하는 음성 인식 기능을 사용해요. 기기 환경에 따라 인터넷과 마이크 권한이 필요할 수 있어요.</p></div><button class="btn primary full" style="margin-top:25px" data-action="close">확인했어요</button>');
 }
 
 function showAbout() {
@@ -1147,11 +1264,11 @@ function handleAction(button) {
         `<label class="field">${label}<textarea rows="2" maxlength="600" name="${key}">${E(existing[key] ?? suggested[key] ?? '')}</textarea></label>`).join('')}
         <button class="btn primary full" type="submit">이 기기에 저장하기</button></form>`);
     } else if (action === 'stuck') {
-      showModal('어디에서 막히셨나요?', `<p>비밀번호와 인증번호는 직접 입력하세요. 가족에게는 막힌 단계만 알려 줄 수 있어요.</p><div class="stack">${['회원가입','본인 인증','정보 입력','결제 확인'].map(step =>
-        `<button class="btn secondary" data-action="ask-step" data-id="${id}" data-step="${step}">${step} 도움 요청하기</button>`).join('')}
+      showModal('어디에서 막히셨나요?', `<p>비밀번호와 인증번호는 직접 입력하세요. 가족에게는 막힌 단계만 알려 줄 수 있어요.</p><div class="stack">${Object.entries(C.helpStages).filter(([key]) => key !== 'choose').map(([key, label]) =>
+        `<button class="btn secondary" data-action="ask-step" data-id="${id}" data-step="${key}">${E(label)} 도움 요청하기</button>`).join('')}
         <button class="btn soft" data-action="park" data-id="${id}">저장하고 나중에 하기</button></div>`);
     } else if (action === 'ask-step') {
-      askFamily(task, button.dataset.step + ' 단계에서 막혔어요. 어떻게 하면 될까요?');
+      askFamily(task, button.dataset.step);
     } else if (action === 'park') {
       update(id, 'pause'); dialog.close(); render();
     } else if (action === 'notice-view') {
@@ -1190,7 +1307,7 @@ function handleAction(button) {
     } else if (action === 'prepare' || action === 'pause' || action === 'resume') { update(id, action); render(); }
     else if (action === 'cancel') showModal('이 일을 취소할까요?', `<p class="modal-copy">곁에에서 진행 중인 일을 취소해요. 실제 사이트에서 한 예약·주문은 해당 사이트에서 별도로 취소해야 해요.</p><div class="row wrap"><button class="btn secondary grow" data-action="close">계속 보관하기</button><button class="btn primary grow" data-action="confirm-cancel" data-id="${id}">이 일 취소하기</button></div>`);
     else if (action === 'confirm-cancel') { update(id, 'cancel'); dialog.close(); render(); }
-    else if (action === 'complete') showModal('병원·약국에서 한 일을 확인해요', `<p class="modal-copy">이용과 결제는 어르신이 직접 진행하고, 확인한 결과를 기록해요.</p><form data-form="complete" data-id="${id}" data-direct="${button.dataset.direct === 'true'}"><label class="field">어떤 일을 마치셨나요?<select name="result">${C.completionOptions(task.kind).map(result => `<option>${E(result)}</option>`).join('')}</select></label><label class="field">직접 결제한 금액 (선택)<input name="amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="원 단위로 적어 주세요"></label><label class="field">기억해 둘 내용 (선택)<textarea name="note" maxlength="600" placeholder="방문 날짜 등 필요한 내용만 적으세요."></textarea></label><label class="consent"><input type="checkbox" name="confirm" required><span>병원·약국 또는 공식 안내에서 완료한 내용을 직접 확인했어요.</span></label><button class="btn primary full" type="submit">확인한 결과 저장하기</button></form>`);
+    else if (action === 'complete') showModal('병원·약국에서 한 일을 확인해요', `<p class="modal-copy">이용과 결제는 어르신이 직접 진행하고, 확인한 결과를 기록해요.</p><form data-form="complete" data-id="${id}" data-direct="${button.dataset.direct === 'true'}"><label class="field">어떤 일을 마치셨나요?<select name="result" required><option value="">직접 마친 일을 골라 주세요</option>${C.completionOptions(task.kind).map(result => `<option>${E(result)}</option>`).join('')}</select></label><label class="field">직접 결제한 금액 (선택)<input name="amount" type="number" inputmode="numeric" min="0" max="100000000" step="1" placeholder="원 단위로 적어 주세요"></label><label class="field">기억해 둘 내용 (선택)<textarea name="note" maxlength="600" placeholder="방문 날짜 등 필요한 내용만 적으세요."></textarea></label><label class="consent"><input type="checkbox" name="confirm" required><span>병원·약국 또는 공식 안내에서 완료한 내용을 직접 확인했어요.</span></label><button class="btn primary full" type="submit">확인한 결과 저장하기</button></form>`);
     else if (action === 'share-notice') showModal('자녀에게 어떤 소식을 전할까요?', `<div class="shared-summary"><h3>${E(task.title)}</h3><p>${E(task.result || '이용 결과를 확인했어요')}</p></div><form data-form="notice" data-id="${id}">${task.amount != null ? `<label class="consent"><input type="checkbox" name="includeAmount"><span>직접 결제한 ${Number(task.amount).toLocaleString('ko-KR')}원도 알려 줄게요.</span></label>` : ''}<label class="consent"><input type="checkbox" name="consent" required><span>위 완료 소식을 자녀용 화면에 공유하는 데 동의해요. 다른 기기에는 소식 링크를 직접 보내요.</span></label><button class="btn primary full" type="submit">자녀에게 알릴 소식 만들기</button></form><p class="meta">약 이름·증상·상세 메모는 이 소식에 포함하지 않아요.</p>`);
     else if (action === 'copy-consultation') copyText([task.title, ...C.fieldKeys(task.kind).filter(key => task.fields[key]).map(key => C.fieldLabels[key] + ' · ' + task.fields[key]), '약사에게 물어볼 내용 · 증상에 맞는 약, 함께 쓰는 약, 복용법과 진료 필요 여부'].join('\n'));
     else if (action === 'medicine-from-plan') {
@@ -1244,6 +1361,11 @@ document.addEventListener('input', event => {
   if (!form) return;
   if (form.dataset.form === 'chat') drafts[form.dataset.key] = event.target.value;
   if (form.dataset.form === 'advice') adviceDrafts[form.dataset.request] = event.target.value;
+  if (form.dataset.form === 'request' && event.target.name !== 'consent') {
+    const task = taskById(form.dataset.id);
+    form.elements.consent.checked = false;
+    if (task) refreshRequestPreview(form, task);
+  }
   if (form.dataset.form === 'plan') planDrafts[form.dataset.id] = { ...planDrafts[form.dataset.id], [event.target.name]: event.target.value };
 });
 
@@ -1281,7 +1403,7 @@ document.addEventListener('submit', event => {
       delete planDrafts[form.dataset.id];
       dialog.close(); render(); notify('원하는 조건을 저장했어요.');
     } else if (form.dataset.form === 'request') {
-      const task = update(form.dataset.id, 'request', { question: data.get('question'), consent: data.get('consent') === 'on', includeHealth: data.get('includeHealth') === 'on' });
+      const task = update(form.dataset.id, 'request', requestDetails(form));
       render();
       linkModal(requestURL(task), 'request');
     } else if (form.dataset.form === 'advice') {
@@ -1318,12 +1440,6 @@ document.addEventListener('submit', event => {
 });
 
 document.addEventListener('change', async event => {
-  if (event.target.name === 'includeHealth') {
-    const form = event.target.closest('[data-form="request"]');
-    const task = form && taskById(form.dataset.id);
-    if (task) document.querySelector('#share-preview').innerHTML = '<h3>' + E(task.title) + '</h3>' + planRows(task.kind, C.sharedFields(task.fields, event.target.checked));
-    return;
-  }
   if (event.target.id !== 'import-data') return;
   const file = event.target.files?.[0];
   if (!file) return;
