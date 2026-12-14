@@ -37,10 +37,10 @@ header b{font-size:clamp(18px,5.3vw,1.2rem);gap:4px}
 .topic button{font-size:.88rem;border-radius:25px;min-height:45px;padding:8px 12px}
 .agentTitle{display:flex;gap:10px;align-items:center;margin:12px 0}
 .agentTitle svg{width:34px;color:#b94319}.agentTitle h1{font-size:1.37rem;margin:0;flex:1}
-.prompt{display:flex;align-items:stretch;gap:7px;margin:9px 0 12px}
-.prompt input{margin:0;flex:1;min-width:0;font-size:.95rem;font-weight:500;padding:12px}
-.prompt button{padding:11px 14px}
-.chat{margin:14px 0 12px auto;width:fit-content;max-width:94%;padding:11px 16px;background:#104f4b;color:white;border-radius:20px 20px 3px 20px}
+
+
+
+
 .reason{border-left:4px solid #cf5626;padding-left:12px;margin:15px 0}
 .agentCard{padding:16px;border:1.5px solid #87b6a7}
 .agentCard h2{margin:2px 0 8px}.agentCard .line{margin:6px 0 0}
@@ -72,8 +72,8 @@ nav button{font-size:clamp(17px,4.8vw,20px)}
 header b,.where b{line-height:1.27}
 .where b{font-size:clamp(19px,5.6vw,24px)}.where button{line-height:1.32}
 .agentTitle{margin:6px 0}.agentTitle h1{font-size:1.28rem}
-.tools{margin:8px 0 16px}.tools details{margin:0}.tools summary{font-size:.84rem;color:#12584d}
-.chatOpen{background:#e2efe8;color:#104c44;text-decoration:none;border-color:#b9d1c7;font-size:.96rem}
+
+
 .payLink{background:#fff4df;border:1px solid #edd1a2;color:#633415;display:flex;width:100%;padding:12px 16px;align-items:center;text-align:left;gap:14px;margin:10px 0 15px;line-height:1.32}
 .payLink svg{width:34px;flex:none}.payLink small{margin:2px 0 0;color:#704727;font-weight:500}.payLink span{flex:1}.payLink:after{content:"›";font-size:1.52rem}
 .payPage{max-width:550px;margin:auto}.payPage .headrow button{font-size:20px;padding:9px}
@@ -84,6 +84,20 @@ header b,.where b{line-height:1.27}
 .decline{background:white;color:#104b46;border:2px solid #104b46}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #cc682a;outline-offset:2px}
 @media(max-width:380px){main{padding-inline:12px}.where button{padding-inline:7px}.mapTools button{font-size:17px}.where{gap:4px}.where small{font-size:16px}.nearFilters>*{font-size:17px}.hero h1{font-size:1.23rem}.payPage article{padding:16px}.agentTitle h1{font-size:1.15rem}.agentTitle{gap:6px}.agentTitle svg{width:26px}.agentTitle button{font-size:18px}.counter b{font-size:1.12rem}.shortcuts button{font-size:16px}}
+#nearMap,#map{background:#e7f0eb;background-image:radial-gradient(#cfded8 .8px,transparent .8px);background-size:12px 12px;border:1px solid #d5e3dc}
+#map .leaflet-tile:not(.cityClip),#nearMap .leaflet-tile:not(.cityClip){visibility:hidden!important}
+#nearMap{height:clamp(270px,34svh,392px)}
+#nearMap .leaflet-control-attribution,#map .leaflet-control-attribution{background:#fffdf9eb;border-radius:8px 0 0 0}
+.choiceForm{background:#fff;border:1px solid #dce7e0;border-radius:23px;padding:15px 16px;margin:12px 0 16px;box-shadow:0 5px 22px #17483d08}
+.prefs{border:0;padding:0;margin:0 0 12px;min-width:0}
+.prefs legend{font-weight:750;font-size:.9rem;color:#28574f;margin:0 0 5px;padding:0}
+.prefs>div{display:flex;gap:6px}
+.prefs button{flex:1 1 0;min-width:0;padding:9px 0;font-size:clamp(18px,5vw,22px);min-height:49px;font-weight:650;border-radius:13px}
+.prefs button[aria-pressed=true]{background:#e0f2e9;box-shadow:inset 0 0 0 1px #116657;color:#074f45;border-color:#116657}
+.noFee{display:flex;gap:10px;align-items:center;font-size:.9rem;min-height:45px;margin:0 0 6px}
+.noFee input{display:inline-block;width:25px;min-height:0;height:25px;margin:0;accent-color:#125849}
+.choiceResult{margin-bottom:16px}.choiceResult b{display:block;margin:8px 0 10px}
+@media(max-width:365px){.choiceForm{padding:12px 10px}.prefs>div{gap:4px}.prefs button{min-height:46px;font-size:17px}.prefs{margin-bottom:9px}}
 </style>
 <header><b onclick="go('events')"><span class="brandmark">✳</span> 곁에 문화산책</b><span class="cityTag">서울시</span></header><main id="app"></main><nav aria-label="주 메뉴"></nav><aside role="status" id="toast"></aside>
 <script>
@@ -143,9 +157,9 @@ $('#results').innerHTML='<small>'+a.length+'곳 · '+(me?'직선거리순, 좌�
 $('#word').value=word;$('#caption').textContent=activeMap.length?'지도에 '+activeMap.length+'곳 · 핀을 누르면 아래에 안내가 열려요.':'이 조건의 지도 핀이 없어요. 아래 목록에서 주소를 확인하세요.';
 if(window.mapView)window.mapView.remove();markers={};if(selected)showPin(selected);else $('#pick').innerHTML='';
 if(!window.L){$('#map').innerHTML='<article>지도를 불러오지 못했어요. 장소 목록을 이용하세요.</article>';$('#map').style.height='auto';return}
-$('#map').style.height='';$('#map').innerHTML='';let center=selected?coords[selected]:[37.5665,126.9780],map=window.mapView=L.map('map',{scrollWheelZoom:false,attributionControl:true,zoomControl:false}).setView(me&&!gu?me:center,me&&!gu?Math.max(9,Math.min(15,Math.floor(14-Math.log2(Math.max(.5,diff(me,center)))))):selected?14:11);
+$('#map').style.height='';$('#map').innerHTML='';let center=selected?coords[selected]:[37.5665,126.9780],map=window.mapView=L.map('map',{zoomSnap:.1,maxBoundsViscosity:1,scrollWheelZoom:false,attributionControl:true,zoomControl:false}).setView(me&&!gu?me:center,me&&!gu?Math.max(9,Math.min(15,Math.floor(14-Math.log2(Math.max(.5,diff(me,center)))))):selected?14:11);
 cityMap(map);L.control.zoom({position:'topright'}).addTo(map);map.attributionControl.setPrefix(false);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'}).addTo(map).on('tileerror',()=>{if(screen==='home'&&window.mapView===map)$('#caption').textContent='일부 지도가 표시되지 않아요. 아래에서 주소를 확인하세요.'});
+cityTiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'}).addTo(map).on('tileerror',()=>{if(screen==='home'&&window.mapView===map)$('#caption').textContent='일부 지도가 표시되지 않아요. 아래에서 주소를 확인하세요.'});
 if(me)L.circleMarker(me,{color:'#fff',fillColor:'#1464db',fillOpacity:1,radius:10}).addTo(map).bindTooltip('내 위치');
 for(let [i] of activeMap)markers[i]=L.marker(coords[i],{title:title(i),alt:title(i),icon:L.divIcon({html:'<div class="pin '+(selected===i?'sel':'')+'">'+ico(5)+'</div>',className:'placePin',iconSize:[37,37],iconAnchor:[18,37]})}).addTo(map).bindTooltip(title(i)).on('click',()=>showPin(i));if(selected)markers[selected].setZIndexOffset(900)
 }
@@ -185,54 +199,8 @@ function painting(n){return '<svg aria-hidden="true" viewBox="0 0 80 80"><rect w
 '<path d="'+stamps[1]+'" fill="#ae523b"/><path fill="#ffe3ac" d="M19 33H61V67H19Z"/><path stroke="#675349" stroke-width="5" d="M28 40V53M40 40V67M52 40V53"/>'
 ][n%3]+'</svg>'}
 const dayLabel=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(8))+'일('+dw(d)+')'
-let topic=db.topic||'전체',askText='',pref={},candidates=[],qErr=''
-// Character n-gram nearest-neighbour intent classifier, fitted from short Korean examples.
-const seeds={
-'미술관':['그림 보러 가자','근처 미술관','갤러리 가고 싶어','그림 감상','미술 작품','화랑 찾아줘'],
-'복지관':['주변 복지관','어르신 복지시설','노인 복지 센터','노인 문화 복지','노인정','복지관 알려줘'],
-'박물관':['유물 보러 가자','근처 박물관','문화재 보러 갈래','박물관 추천','박물관 구경'],
-'전시':['전시 해설','전시회 갈래','무료 전시','전시 구경','해설 듣고 싶어','도슨트','역사 전시','식물원','용산','딜쿠샤'],
-'서예':['서예','붓글씨 배우기','한문 쓰기','글씨 쓰기','붓으로 글자 쓰기'],
-'음악':['노래 부르고 싶어','노래 교실','가요','음악 배우기','합창','노래 수업'],
-'운동':['같이 요가','춤 배우기','댄스','몸을 움직이고 싶어','운동하기','체조','스트레칭','신체 활동'],
-'일정':['내 약속 확인','내 일정','신청 내역','언제 만나기로 했지','신청 취소'],
-'포인트':['적립','포인트 얼마','점수 확인','엽서 받기','산책 보상'],
-'회원':['인증하기','회원 가입','패스키 등록','나이 확인']}
-function grams(t){let s=t.replace(/\s/g,''),v={};for(let n=1;n<=3;n++)for(let i=0;i<=s.length-n;i++)v[s.slice(i,i+n)]=n;let norm=Math.hypot(...Object.values(v))||1;for(let k in v)v[k]/=norm;return v}
-const samples=Object.entries(seeds).flatMap(([k,arr])=>arr.map(t=>[k,grams(t)]))
-function predict(t){let q=grams(t),top=samples.map(([k,v])=>[k,Object.keys(v).reduce((a,j)=>a+(q[j]||0)*v[j],0)]).sort((a,b)=>b[1]-a[1]).slice(0,5),scores={};if(top[0][1]<.16)return '';for(let [k,s] of top)scores[k]=(scores[k]||0)+s*s;return Object.keys(scores).sort((a,b)=>scores[b]-scores[a])[0]}
+let topic=db.topic||'전체'
 const shiftDay=(n,d=date())=>date(new Date(Date.parse(d)+86400000*n))
-function ask(t,reset=false){
-
- if(/계좌|송금|이체|결제|지불|납부/.test(t)){if(/안\s*(해|할|하)|싫|취소|거절/.test(t))return say('이체를 진행하지 않아요.');return payStart('agent')}
- if(/부산|인천|대구|광주광역|수원|경기도|제주|대전|고양시|울산/.test(t)){askText='서울 외 지역';qErr='지금은 서울시 안의 활동만 안내해요.';return go('agent')}
-
- t=t.trim().slice(0,120);if(!t)return say('활동이나 원하는 요일을 적어 주세요.')
- const x=t.replace(/\s/g,''),a=reset?{}:{...pref},day=x.match(/([월화수목금토일])요[일]?/),d=x.match(/(\d{1,2})월(\d{1,2})일/),n=x.match(/(\d+|한|두|세|네|다섯)(?:명|사람|인분|인(?=이|$|으로))/),h=x.match(/(\d{1,2})시(?!간)(?:(\d+)분)?/),zone=guList.find(g=>x.includes(g)),kind=['박물관','미술관','복지관','전시','노래','요가','서예','댄스','운동','음악','식물원','용산','딜쿠샤'].find(k=>x.includes(k)),intent=kind?({노래:'음악',요가:'운동',댄스:'운동',식물원:'전시',용산:'전시',딜쿠샤:'전시'}[kind]||kind):predict(x)
- qErr='';askText=t
- const weekday=dw(date()),mon=shiftDay(-'월화수목금토일'.indexOf(weekday)),week=x.includes('다음주')?7:0
- if(zone)a.zone=zone
- if(/서울전체|지역무관/.test(x))delete a.zone
- if(n)a.n=Number(n[1])||({한:1,두:2,세:3,네:4,다섯:5}[n[1]]||0)
- else if(/혼자|나홀로/.test(x))a.n=1
- else if(/둘|두분|친구랑|친구와|부부|아내와|남편과/.test(x))a.n=2
- if(/무료|공짜|돈안/.test(x))a.free=true
- if(/유료도|가격무관/.test(x))delete a.free
- if(/가까|근처|주변|우리동네/.test(x))a.near=true
- if(/오전|아침|오후|저녁|야간/.test(x)){a.part=/오전|아침/.test(x)?'오전':/저녁|야간/.test(x)?'저녁':'오후';delete a.hour}
- if(h)a.hour=pad(Number(h[1])%12+(['오후','저녁'].includes(a.part)||Number(h[1])>=12?12:0))+':'+pad(h[2]||0)
- if(day||d||/주말|오늘|내일|모레|이번주|다음주|평일/.test(x)){
- a.days=day?day[1]:x.includes('주말')?'토일':x.includes('평일')?'월화수목금':''
- a.from=/이번주|다음주|주말/.test(x)?shiftDay(week,mon):'';a.to=a.from?shiftDay(6,a.from):''
- if(d||/오늘|내일|모레/.test(x)){a.from=a.to=d?(x.match(/(20[0-9]{2})년/)?.[1]||date().slice(0,4))+'-'+pad(d[1])+'-'+pad(d[2]):shiftDay(x.includes('모레')?2:x.includes('내일')?1:0);if(d&&a.from<date()&&!/(20[0-9]{2})년/.test(x))a.from=a.to=(+date().slice(0,4)+1)+a.from.slice(4)}
- }
- if(/아무때|요일무관|날짜무관/.test(x)){delete a.days;delete a.from;delete a.to}
- if(intent&&a.kind!==intent){delete a.specific}
- if(intent){a.kind=intent;a.specific=['요가','댄스','식물원','용산','딜쿠샤'].find(v=>x.includes(v))||a.specific||''}
- if(/축구|야구|공연|영화|콘서트|등산|여행/.test(x))qErr='이 요청은 현재 지원하지 않아요. 등록된 전시·강좌와 서울 시설만 찾을 수 있어요.'
- else if(!Object.keys(a).length&&!/활동|신청|추천|접수|강좌|갈만|같이|동행|수업/.test(x))qErr='원하시는 활동을 한 번 더 알려 주세요.'
- if(!qErr)pref=a;go('agent')
-}
 function matches(a){
  let rows=[]
  for(let [i,e] of programs.entries()){
@@ -260,21 +228,39 @@ function courseLink(p){
  let n=low(e)
  return '<p><b>'+e.name+'</b> · '+money(e.price)+'</p>'+(validSlot(p.i,p.d,p.t,n)?btn('같은 회차 신청 보기','prepareSlot('+p.i+",'"+p.d+"','"+p.t+"',"+n+')','soft')+'<small>동행 답장과 신청은 별개예요. 한 분이 두 자리 모두 신청할지 먼저 정하세요.</small>':'<small>현재 선택할 수 없는 회차예요.</small>')
 }
+let wants={kind:'',day:'',part:'',n:'',free:false},showChoices=false
+function optionsFor(label,key,arr){
+ return '<fieldset class="prefs"><legend>'+label+'</legend><div>'+arr.map(([v,t],j)=>'<button aria-pressed="'+(wants[key]===v)+'" type="button" onclick="pickOption(this,\''+key+'\',\''+v+'\')">'+t+'</button>').join('')+'</div></fieldset>'
+}
+function fitChoices(){
+ let a={kind:wants.kind,days:wants.day,part:wants.part,free:wants.free,n:wants.n?Number(wants.n):undefined}
+ return matches(a).sort((x,y)=>km(programs[x.i].id)-km(programs[y.i].id))
+}
+function pickOption(b,k,v){
+ wants[k]=v
+ for(let other of b.parentElement.children)other.setAttribute('aria-pressed',String(b===other))
+ updateCount()
+}
+function updateCount(){
+ const n=fitChoices().length,el=$('#findChoices')
+ if(el)el.textContent=n?'맞는 활동 '+n+'개 보기':'조건에 맞는 활동 확인'
+}
+function clearChoices(){wants={kind:'',day:'',part:'',n:'',free:false};showChoices=false;go('agent')}
 function agent(){
- let a=pref,fresh=!askText,geo=['미술관','박물관','복지관'].includes(a.kind),route={일정:'plans',포인트:'points',회원:'account'}[a.kind],res='',safe=askText.replace(/[<>&]/g,v=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[v]))
- if(!fresh&&!qErr){
- let filters=[a.zone,a.specific||a.kind,a.from&&a.from.slice(5)+(a.to!==a.from?' ~ '+a.to.slice(5):''),a.days&&[...a.days].join('·')+'요일',a.hour||a.part,a.free?'무료':'',a.n!=null?a.n+'명':''].filter(Boolean).join(' · ')
- if(route)res=btn(a.kind+' 확인하기',"go('"+route+"')")
- else if(geo||(!a.kind&&a.near&&!a.days&&!a.from)){
- let arr=data.filter(([i,g])=>(!a.zone||a.zone===g)&&(!a.kind||tag(i).includes(a.kind))).sort(([x],[y])=>me?(coords[x]?diff(me,coords[x]):999)-(coords[y]?diff(me,coords[y]):999):0)
- res='<div class="reason"><b>'+(a.zone||'서울')+' '+(a.kind||'시설')+' '+arr.length+'곳</b><small>시설 추천입니다. 해당 날짜의 운영 시간과 요금은 기관에 확인하세요.</small></div>'+btn('지도에서 모아 보기',"gu=pref.zone||'';cat=pref.kind||'';word='';selected=null;go('home')",'soft')+arr.slice(0,3).map(r=>card(r)).join('')
- }else{
- candidates=matches(a)
- res='<div class="reason"><b>'+(filters||'서울 전체')+'</b><br>'+(candidates.length?'접수 중인 공고 '+candidates.length+'건에서 일정을 골랐어요.':'공고 9건 중 맞는 일정이 없어요.')+'</div>'+(candidates.length?candidates.map(x=>suggest(x,true)).join(''):btn('조건을 풀고 전체 보기',"ask('접수 중인 활동',true)",'soft'))
+ let rows=fitChoices()
+ const heading='<div class="agentTitle">'+ico(7)+'<h1>AI 도우미</h1>'+B('초기화','clearChoices()','plain')+'</div>'
+ if(showChoices){
+ let tags=[wants.kind,wants.day==='토일'?'주말':wants.day==='월화수목금'?'평일':'',wants.part,wants.n?wants.n+'명':'',wants.free?'무료':''].filter(Boolean).join(' · ')
+ return heading+'<div class="choiceResult"><b>'+(tags||'서울 전체')+'</b>'+btn('조건 바꾸기',"showChoices=false;go('agent')",'soft')+'</div>'+(rows.length?'<h2>접수 중인 활동 '+rows.length+'개</h2><small>'+basis()+'에서 가까운 순서예요.</small>'+rows.map(x=>suggest(x,true)).join(''):'<article><h2>맞는 활동이 없어요</h2><p>요일이나 시간을 바꿔 보세요.</p>'+btn('모든 활동 보기',"filter=0;dayFilter=kindFilter='';shown=4;go('events')",'soft')+'</article>')+demoLink()
  }
- if(a.near&&!me)res='<div class="note">지금은 서울 기준이에요. 위치를 허용하면 가까운 순서로 보여 드려요.'+btn('내 주변 찾기','locate()')+'</div>'+res
- }
- return '<div class="agentTitle">'+ico(7)+'<h1>AI 도우미</h1>'+B('처음부터',"pref={};askText=qErr='';render()",'plain')+'</div>'+(fresh?'<h2>서울에서 뭘 해 볼까요?</h2>':'<div class="chat">'+safe+'</div>')+'<form class="prompt" onsubmit="event.preventDefault();window.ask(this.elements.ask.value)"><input name="ask" id="ask" aria-label="원하는 활동" maxlength="120" autocomplete="off" placeholder="'+(fresh?'예) 종로구 미술관':'예) 오후로 바꿔 줘')+'"><button class="primary">찾기</button></form>'+(fresh?demoLink():'')+(!qErr&&!route&&!geo?assistantTools():'')+'<div aria-live="polite">'+(qErr?'<p>'+qErr+'</p>':res)+'</div>'+(!fresh&&!qErr?'':'<article><h2>눌러서 물어보세요</h2>'+['토요일 오후에 둘이 볼 무료 전시','근처 미술관 찾아줘','수요일에 붓글씨 배우고 싶어','내 신청 내역'].map(t=>btn(t,"ask('"+t+"',true)",'soft')).join('')+'</article>')+'<small>‘찾기’는 이 기기에서 처리합니다. ChatGPT는 별도 창에서 열려요. 2026. 12. 14. 수집한 공고 기준이며 실제 잔여석과 휴강은 기관에 확인하세요. 신청과 발송은 직접 합니다.</small>'
+ return heading+'<h2>어떤 활동을 찾으세요?</h2><div class="choiceForm">'+
+ optionsFor('활동','kind',[['','전체'],['전시','전시'],['서예','서예'],['음악','음악'],['운동','운동']])+
+ optionsFor('요일','day',[['','언제든'],['월화수목금','평일'],['토일','주말']])+
+ optionsFor('시간','part',[['','전체'],['오전','오전'],['오후','오후'],['저녁','저녁']])+
+ optionsFor('인원','n',[['','상관없음'],['1','혼자'],['2','둘이']])+
+ '<label class="noFee"><input type="checkbox" '+(wants.free?'checked':'')+' onchange="wants.free=this.checked;updateCount()">무료 활동만 보기</label>'+
+ '<button id="findChoices" class="wide primary" onclick="showChoices=true;go(\'agent\')" aria-live="polite">'+(rows.length?'맞는 활동 '+rows.length+'개 보기':'조건에 맞는 활동 확인')+'</button></div>'+demoLink()+
+ '<div class="line">'+B('시설 찾기',"go('home')",'soft')+B('신청 내역',"go('plans')",'soft')+'</div><small>서울시 활동 공고 · 2026. 12. 14. 기준<br>잔여석은 기관에서 확인하세요.</small>'
 }
 
 function courseAsk(i){
@@ -323,9 +309,9 @@ function fitNear(){if($('.crosshair'))$('.crosshair').hidden=true;if(window.mapV
 function drawNear(){
  markers={}
  if(!window.L){$('#nearMap').outerHTML='<small>지도를 불러올 수 없어 거리순 목록으로 안내합니다.</small>';$('.mapTools').hidden=true;return}
- let m=window.mapView=L.map('nearMap',{scrollWheelZoom:false,zoomControl:false,attributionControl:true,maxZoom:18})
+ let m=window.mapView=L.map('nearMap',{zoomSnap:.1,maxBoundsViscosity:1,scrollWheelZoom:false,zoomControl:false,attributionControl:true,maxZoom:18})
  cityMap(m);L.control.zoom({position:'topright'}).addTo(m);m.attributionControl.setPrefix(false);fitNear()
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'}).addTo(m).on('tileerror',()=>{if(screen==='events'&&window.mapView===m)$('#mapInfo').textContent='일부 지도는 표시되지 않아요. 목록에서 장소 정보를 확인하세요.'})
+ cityTiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>'}).addTo(m).on('tileerror',()=>{if(screen==='events'&&window.mapView===m)$('#mapInfo').textContent='일부 지도는 표시되지 않아요. 목록에서 장소 정보를 확인하세요.'})
  let dot=L.circleMarker(centerPoint(),{radius:8,color:'#fff',weight:3,fillColor:'#336cc2',fillOpacity:1}).addTo(m).bindTooltip(basis())
  let points={}
  nowRows.forEach(({e,i},j)=>{(points[e.id]??=[]).push([i,j+1])})
@@ -339,10 +325,10 @@ function drawNear(){
 }
 function start(){
  let a=ranked(1,topic==='전체'?'':topic)
- return '<div class="hero welcome">'+art+'<strong>서울 · 65+ 문화생활</strong><h1>오늘은 누구와<br>어디로 갈까요?</h1></div>'+B(ico(7)+'<span>AI 도우미에게 물어보기<small>“토요일에 둘이 볼 무료 전시”</small></span>',"go('agent')",'askBar')+quick()+demoLink()+(db.tickets.length||db.plans.length?btn('신청·약속 내역 보기',"go('plans')",'soft'):'')+'<div class="headrow"><h2>같이 가요</h2>'+B('지도에서 보기 ›',"mapFromHome(topic)",'plain')+'</div><div class="topic">'+['전체','전시','서예','음악','운동'].map(k=>B(k,"db.topic=topic='"+k+"';save();render()",topic===k?'on':'')).join('')+'</div><div class="where"><small>'+basis()+' · 직선거리순</small>'+B('◎ 내 주변 찾기','locate()','soft')+'</div>'+(a.length?a.slice(0,4).map((x,j)=>compactRow(x,j,true)).join(''):'<article>현재 접수 중인 일정이 없어요.'+btn('모든 공고 보기',"filter=0;dayFilter=kindFilter='';shown=4;go('events')",'soft')+'</article>')+(a.length>4?btn('지도에서 더 보기',"mapFromHome(topic,8)",'soft'):'')+'<small>2026. 12. 14. 공고 기준 · 잔여석은 기관에서 확인하세요.</small>'
+ return '<div class="hero welcome">'+art+'<strong>서울 · 65+ 문화생활</strong><h1>오늘은 누구와<br>어디로 갈까요?</h1></div>'+B(ico(7)+'<span>AI 도우미로 활동 찾기<small>요일과 인원을 골라 보세요</small></span>',"go('agent')",'askBar')+quick()+demoLink()+(db.tickets.length||db.plans.length?btn('신청·약속 내역 보기',"go('plans')",'soft'):'')+'<div class="headrow"><h2>같이 가요</h2>'+B('지도에서 보기 ›',"mapFromHome(topic)",'plain')+'</div><div class="topic">'+['전체','전시','서예','음악','운동'].map(k=>B(k,"db.topic=topic='"+k+"';save();render()",topic===k?'on':'')).join('')+'</div><div class="where"><small>'+basis()+' · 직선거리순</small>'+B('◎ 내 주변 찾기','locate()','soft')+'</div>'+(a.length?a.slice(0,4).map((x,j)=>compactRow(x,j,true)).join(''):'<article>현재 접수 중인 일정이 없어요.'+btn('모든 공고 보기',"filter=0;dayFilter=kindFilter='';shown=4;go('events')",'soft')+'</article>')+(a.length>4?btn('지도에서 더 보기',"mapFromHome(topic,8)",'soft'):'')+'<small>2026. 12. 14. 공고 기준 · 잔여석은 기관에서 확인하세요.</small>'
 }
 
-const cityBounds=[[37.409,126.748],[37.718,127.191]]
+const cityBounds=[[37.42,126.757],[37.71,127.188]]
 function withinSeoul(y,x){
  return Object.values(bounds).some(r=>{let inside=false
  for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -351,29 +337,32 @@ function withinSeoul(y,x){
  }
  return inside})
 }
-function cityMap(m){
- m.setMaxBounds(cityBounds);m.setMinZoom(10)
- for(let r of Object.values(bounds))L.polygon(r.map(([x,y])=>[y,x]),{color:'#16685b',weight:1,opacity:.44,fillColor:'#4da58b',fillOpacity:.035,interactive:false}).addTo(m)
+// Project the same city outline at the tile's own zoom, before Leaflet inserts the tile.
+// The clip follows the raster through touch gestures, zoom animations and resizing.
+const perimeter=[[126.767,37.55282],[126.76977,37.55052],[126.77324,37.54591],[126.77756,37.54611],[126.78198,37.54345],[126.7888,37.54354],[126.79076,37.54165],[126.79386,37.54104],[126.79389,37.53902],[126.79694,37.53866],[126.79582,37.53664],[126.79689,37.53303],[126.80091,37.53503],[126.80185,37.53765],[126.80543,37.54009],[126.81144,37.54034],[126.81246,37.53881],[126.81674,37.53784],[126.82423,37.53788],[126.8239,37.53199],[126.8277,37.52706],[126.82939,37.52681],[126.83055,37.5239],[126.82736,37.52003],[126.82763,37.51692],[126.8253,37.51339],[126.82665,37.51042],[126.8261,37.50782],[126.82688,37.50549],[126.82469,37.50496],[126.82505,37.50303],[126.82368,37.49926],[126.82205,37.49852],[126.82083,37.49595],[126.81771,37.49475],[126.81518,37.49523],[126.81481,37.49336],[126.8165,37.49046],[126.81993,37.48878],[126.82482,37.48717],[126.82558,37.48497],[126.82209,37.483],[126.82139,37.48136],[126.82207,37.4789],[126.8218,37.47518],[126.82419,37.47295],[126.8266,37.47365],[126.83137,37.47344],[126.83388,37.47477],[126.83755,37.47251],[126.84154,37.4729],[126.84763,37.47147],[126.84805,37.47816],[126.84914,37.47926],[126.85398,37.47883],[126.85583,37.48008],[126.85719,37.4824],[126.85979,37.48309],[126.86334,37.48702],[126.86691,37.4885],[126.86985,37.49097],[126.875,37.48724],[126.87501,37.48553],[126.87808,37.48625],[126.87927,37.48514],[126.87683,37.48258],[126.87554,37.48186],[126.87875,37.47476],[126.88199,37.46998],[126.89074,37.45967],[126.88826,37.45663],[126.88831,37.45358],[126.89114,37.45237],[126.89157,37.44994],[126.89472,37.44911],[126.89617,37.44983],[126.89812,37.44551],[126.89768,37.44291],[126.90032,37.44184],[126.90105,37.44031],[126.90081,37.4365],[126.90148,37.43533],[126.90481,37.43312],[126.90488,37.4313],[126.91083,37.43101],[126.91344,37.43474],[126.91642,37.43723],[126.92005,37.43709],[126.92199,37.43848],[126.92319,37.44131],[126.92557,37.44378],[126.93084,37.44738],[126.93309,37.44534],[126.93313,37.4429],[126.9377,37.44042],[126.94056,37.4375],[126.94038,37.43462],[126.94153,37.43315],[126.9444,37.43476],[126.94737,37.43477],[126.95527,37.43674],[126.96055,37.43674],[126.96149,37.43796],[126.9652,37.43825],[126.96619,37.43938],[126.96651,37.44277],[126.97313,37.44472],[126.97608,37.44479],[126.97835,37.44766],[126.98294,37.45021],[126.98484,37.45392],[126.99072,37.45533],[126.99531,37.4586],[126.99893,37.45938],[126.99932,37.46113],[126.99838,37.46391],[127.00009,37.46456],[127.00552,37.46445],[127.00739,37.45982],[127.00836,37.45937],[127.01111,37.45456],[127.01316,37.45258],[127.01827,37.45256],[127.02264,37.45336],[127.02821,37.4557],[127.03337,37.46297],[127.03684,37.46104],[127.03573,37.45867],[127.03695,37.45538],[127.03882,37.45382],[127.03916,37.4518],[127.03826,37.44877],[127.0399,37.44656],[127.0396,37.44358],[127.04032,37.44191],[127.03752,37.43836],[127.03797,37.43634],[127.04192,37.43569],[127.0485,37.43067],[127.04961,37.42801],[127.05197,37.4275],[127.05425,37.42575],[127.05999,37.42732],[127.06318,37.42729],[127.06778,37.4262],[127.06885,37.42732],[127.07338,37.42814],[127.07271,37.4294],[127.07361,37.43318],[127.07604,37.43429],[127.07667,37.436],[127.07408,37.43719],[127.07376,37.43898],[127.07687,37.43961],[127.08442,37.43839],[127.08624,37.44119],[127.09047,37.44297],[127.09048,37.44637],[127.09293,37.45002],[127.09472,37.4509],[127.09576,37.45333],[127.09722,37.45375],[127.09674,37.45597],[127.09843,37.45862],[127.10032,37.45598],[127.10561,37.45682],[127.10842,37.45973],[127.11413,37.45875],[127.11536,37.45723],[127.11886,37.45578],[127.11957,37.45936],[127.12441,37.4624],[127.1273,37.46422],[127.12729,37.46673],[127.13084,37.4651],[127.13478,37.4651],[127.13751,37.46647],[127.13307,37.46891],[127.13282,37.47257],[127.13632,37.47215],[127.14112,37.4706],[127.14416,37.47369],[127.14858,37.47381],[127.1515,37.47563],[127.15148,37.47745],[127.15393,37.48484],[127.15892,37.48613],[127.1604,37.48778],[127.16216,37.49164],[127.162,37.49403],[127.16349,37.49745],[127.16086,37.49887],[127.15401,37.50035],[127.15224,37.5017],[127.1498,37.50047],[127.14735,37.5007],[127.14325,37.50265],[127.14209,37.50579],[127.14324,37.50952],[127.14463,37.51153],[127.1467,37.51279],[127.14673,37.51416],[127.14685,37.51661],[127.14792,37.51919],[127.14982,37.51927],[127.15154,37.52283],[127.15538,37.52653],[127.15567,37.5312],[127.16531,37.54222],[127.1683,37.54145],[127.17444,37.54278],[127.17771,37.54241],[127.18116,37.54384],[127.18365,37.54241],[127.18543,37.54261],[127.18481,37.5453],[127.18526,37.54889],[127.18351,37.55005],[127.18409,37.55814],[127.18169,37.56286],[127.18123,37.56636],[127.17995,37.56931],[127.17818,37.57148],[127.17748,37.57449],[127.17906,37.57791],[127.17607,37.57679],[127.17039,37.57647],[127.16683,37.57672],[127.15511,37.57094],[127.14931,37.56892],[127.13594,37.56565],[127.12435,37.56144],[127.12147,37.55986],[127.1188,37.55722],[127.1152,37.55753],[127.11271,37.55702],[127.10326,37.55723],[127.10407,37.55959],[127.10545,37.56685],[127.10627,37.56812],[127.10304,37.57076],[127.10316,37.57293],[127.10478,37.57551],[127.10488,37.57897],[127.10355,37.58102],[127.11144,37.58187],[127.11264,37.58641],[127.11547,37.59053],[127.11994,37.59121],[127.12048,37.59222],[127.11617,37.59621],[127.11594,37.59717],[127.12012,37.60178],[127.12043,37.60482],[127.11876,37.60611],[127.1197,37.60891],[127.11878,37.61339],[127.11916,37.615],[127.11345,37.61786],[127.10782,37.61804],[127.10562,37.62011],[127.10736,37.62244],[127.10738,37.62412],[127.1131,37.6278],[127.1145,37.63244],[127.11407,37.63742],[127.11014,37.64185],[127.10266,37.64291],[127.10024,37.64234],[127.09686,37.64277],[127.09441,37.64713],[127.09619,37.65001],[127.09496,37.65209],[127.08845,37.65272],[127.09786,37.65673],[127.09846,37.65908],[127.09621,37.66348],[127.09802,37.66743],[127.09767,37.67002],[127.09658,37.67075],[127.09572,37.67384],[127.09394,37.6764],[127.09481,37.6788],[127.0984,37.68295],[127.09706,37.68638],[127.08835,37.68753],[127.0864,37.69123],[127.08388,37.6936],[127.07945,37.6936],[127.07503,37.69168],[127.0715,37.69158],[127.06722,37.68706],[127.06367,37.68599],[127.05894,37.68679],[127.05674,37.6865],[127.05288,37.68424],[127.05108,37.69116],[127.04773,37.68962],[127.04511,37.69095],[127.04383,37.69257],[127.03794,37.68944],[127.03453,37.68899],[127.03329,37.69011],[127.03184,37.6934],[127.03133,37.69622],[127.03019,37.69777],[127.027,37.69666],[127.0242,37.69682],[127.02144,37.69859],[127.01802,37.69828],[127.01646,37.69548],[127.01405,37.69546],[127.011,37.69194],[127.01018,37.68633],[127.01104,37.68441],[127.0104,37.68189],[127.00567,37.68229],[127.0,37.68101],[126.99599,37.67754],[126.99384,37.67665],[126.99506,37.67483],[126.99623,37.66943],[126.99581,37.66512],[126.99495,37.66224],[126.99032,37.66101],[126.9871,37.65652],[126.98206,37.6538],[126.98175,37.6521],[126.98326,37.64947],[126.9858,37.647],[126.98707,37.6432],[126.98537,37.6408],[126.98826,37.63742],[126.98673,37.63378],[126.9836,37.63192],[126.97941,37.63072],[126.97718,37.6286],[126.97389,37.6295],[126.97087,37.63374],[126.97092,37.63589],[126.96652,37.64029],[126.96424,37.64072],[126.96224,37.64553],[126.95973,37.64639],[126.95886,37.64986],[126.95647,37.65248],[126.95335,37.65216],[126.94982,37.65461],[126.9494,37.65615],[126.94572,37.65537],[126.94249,37.65384],[126.93914,37.64914],[126.93659,37.64778],[126.93099,37.64718],[126.92752,37.64466],[126.92336,37.64277],[126.91598,37.64192],[126.91043,37.64469],[126.90974,37.64355],[126.91455,37.6415],[126.91381,37.63823],[126.91232,37.63588],[126.91295,37.63309],[126.90863,37.62974],[126.91117,37.62563],[126.91082,37.62339],[126.90853,37.62124],[126.90936,37.61912],[126.90722,37.61646],[126.90549,37.61601],[126.90303,37.60998],[126.90397,37.60721],[126.90418,37.60103],[126.90235,37.60036],[126.90358,37.59658],[126.90321,37.59454],[126.90397,37.59227],[126.90108,37.58987],[126.90193,37.58707],[126.89905,37.58583],[126.89533,37.58637],[126.89349,37.58566],[126.88935,37.5858],[126.88753,37.5883],[126.88936,37.59099],[126.88715,37.591],[126.88433,37.58814],[126.88238,37.58685],[126.88107,37.58379],[126.87876,37.58133],[126.87919,37.57969],[126.87797,37.5768],[126.87282,37.57496],[126.87008,37.5746],[126.86766,37.57269],[126.86561,37.57386],[126.86381,37.57306],[126.85993,37.57283],[126.85984,37.57185],[126.85303,37.57282],[126.82891,37.58556],[126.82251,37.58804],[126.81815,37.59157],[126.80759,37.6009],[126.80394,37.60186],[126.80268,37.60131],[126.80198,37.59854],[126.80047,37.59827],[126.79911,37.5957],[126.79966,37.59297],[126.8015,37.59013],[126.80132,37.5884],[126.80289,37.58621],[126.80091,37.58543],[126.79799,37.58036],[126.79586,37.5802],[126.79523,37.5776],[126.7954,37.57451],[126.79173,37.57473],[126.78497,37.57091],[126.78398,37.56906],[126.78472,37.56746],[126.78252,37.56537],[126.77986,37.56425],[126.77671,37.56454],[126.77889,37.56136],[126.77879,37.5592],[126.77145,37.55434],[126.77075,37.55297]]
+const tilePolygons=new Map()
+function cityTiles(url,options){
+ const layer=L.tileLayer(url,{...options,noWrap:true,bounds:cityBounds})
+ const make=layer.createTile
+ layer.createTile=function(c,done){
+   const el=make.call(this,c,done)
+   if(!tilePolygons.has(c.z))tilePolygons.set(c.z,perimeter.map(([x,y])=>L.CRS.EPSG3857.latLngToPoint(L.latLng(y,x),c.z)))
+   let size=this.getTileSize(),x0=c.x*size.x,y0=c.y*size.y
+   const mask='polygon('+tilePolygons.get(c.z).map(v=>(v.x-x0).toFixed(2)+'px '+(v.y-y0).toFixed(2)+'px').join(',')+')'
+   el.style.clipPath=mask;el.style.webkitClipPath=mask
+   if(el.style.clipPath||el.style.webkitClipPath)el.classList.add('cityClip')
+   return el
+ }
+ return layer
 }
-function cityWide(){if(window.mapView){mapView.fitBounds(cityBounds,{animate:false});if($('.crosshair'))$('.crosshair').hidden=true}}
+function cityMap(m){
+ m.setMinZoom(9);m.setMaxBounds(cityBounds)
+ for(let r of Object.values(bounds))L.polygon(r.map(([x,y])=>[y,x]),{color:'#10675c',weight:1,opacity:.42,fillColor:'#4da58b',fillOpacity:.045,interactive:false}).addTo(m)
+ L.polygon(perimeter.map(([x,y])=>[y,x]),{color:'#185e55',weight:2.2,opacity:.9,fill:false,interactive:false,smoothFactor:.4}).addTo(m)
+}
+function cityWide(){if(window.mapView){mapView.fitBounds(cityBounds,{padding:[8,9],animate:false});if($('.crosshair'))$('.crosshair').hidden=true}}
 let practice=null,returnTo='agent'
 function chooseCourse(i){if(!Number.isInteger(i)||!programs[i])return;book(i)}
-function coachList(){
- let rows=matches(pref).slice(0,4)
- if(!rows.length)return []
- return rows.map(x=>({i:x.i,d:x.d,t:x.t,n:x.n}))
-}
-function chatPrompt(rows){
- let intro='서울에서 문화 활동을 찾는 어르신을 도와주세요. 아래 공고 후보만 비교해 하나를 추천하고 준비할 점을 쉬운 한국어 세 문장으로 설명해 주세요. 각 링크는 그대로 두고, 마지막에 고른 활동의 곁에 링크를 붙여 주세요. 실시간 접수나 예약을 보장하지 말고 송금 안내나 계좌번호는 제공하지 마세요. 공고 수집일은 2026-12-14입니다. '
- return intro+rows.map(({i,d,t,n})=>{let e=programs[i];return [e.name,by(e.id)[1],title(e.id),e.id>=103?e.st+'~'+e.en+' '+when(e):d+' '+t,n+'명',money(e.price*n),e.guide,'곁에 '+base+'#activity-'+i].join(' ')}).join('\n')
-}
-function assistantTools(){
- let rows=coachList()
- let extLink=rows.length?'<a class="act wide chatOpen" target="_blank" rel="noopener noreferrer" href="https://chatgpt.com/?q='+encodeURIComponent(chatPrompt(rows))+'">ChatGPT에 추천받기 ↗</a>':''
- if(!rows.length)return '<section class="tools">'+ext('https://chatgpt.com/','ChatGPT 열기')+'</section>'
- return '<section class="tools">'+extLink+(extLink?'<small>공개 활동 정보와 인원으로 질문을 만들어요. 내 위치와 입력 원문은 보내지 않아요.</small><details><summary>질문 보기와 복사</summary><textarea readonly id="question" rows="5">'+chatPrompt(rows).replaceAll('&','&amp;').replaceAll('<','&lt;')+'</textarea>'+btn('질문 복사','copyQuestion()','soft')+'</details>':'')+'</section>'
-}
-async function copyQuestion(){let el=$('#question');try{await navigator.clipboard.writeText(el.value);say('질문을 복사했어요.')}catch{el.select();say('선택한 질문을 복사해 주세요.')}}
 function payStart(back='agent'){
  returnTo=back
  const e=back==='booking'?programs[ei]:null
@@ -410,6 +399,6 @@ function feeInfo(e){
 
 
 const drawUI=render;render=function(){drawUI();document.querySelectorAll('nav button').forEach((b,i)=>b.insertAdjacentHTML('afterbegin',ico([6,0,7][i])));$('nav .on')?.setAttribute('aria-current','page');if(screen==='account'&&$('#birth'))$('#birth').oninput=()=>msg('');if(screen==='points'){document.querySelector('.hero').insertAdjacentHTML('beforeend','<div class="bar"><div style="width:'+Math.min(100,balance()/3)+'%"></div></div>')}}
-window.addEventListener('hashchange',openLink);window.addEventListener('DOMContentLoaded',openLink);window.addEventListener('focus',()=>{if(screen==='events'&&versionKey!==programs.map(e=>[state(e),period(e),days(e)[0]]).join()||['booking','start','agent'].includes(screen)&&!$('#ask')?.value)render()});setInterval(()=>{if(screen==='events'&&versionKey!==programs.map(e=>[state(e),period(e),days(e)[0]]).join()||['booking','start','agent'].includes(screen)&&!$('#ask')?.value)render()},60000)
+window.addEventListener('hashchange',openLink);window.addEventListener('DOMContentLoaded',openLink);window.addEventListener('focus',()=>{if(screen==='events'&&versionKey!==programs.map(e=>[state(e),period(e),days(e)[0]]).join()||['booking','start'].includes(screen)||screen==='agent'&&showChoices)render()});setInterval(()=>{if(screen==='events'&&versionKey!==programs.map(e=>[state(e),period(e),days(e)[0]]).join()||['booking','start'].includes(screen)||screen==='agent'&&showChoices)render()},60000)
 
 </script></html>
