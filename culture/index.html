@@ -141,6 +141,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 .walkTop .listen.blocked{background:#e7f7ec;color:#0e4a3f}
 .recBody strong{word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
 @media(max-width:355px){.threeWays{gap:5px}.way{font-size:18px}.walkTop{padding:11px}.recMeta,.recWhen{font-size:17px}.recBody strong{font-size:20px}.walkTop .helloLine b{font-size:19px}.walkTop .listen{font-size:16px}.walkTop h1{margin-bottom:10px}.recPic{width:50px}}
+.walkTop .listen.blocked{line-height:1.25;padding:8px 10px;font-size:clamp(16px,4.4vw,19px);letter-spacing:-.035em}
+.walkTop .listen.blocked svg{width:21px;flex:none}
+.walkTop .helloLine b{white-space:nowrap}
+@media(max-width:360px){.walkTop .listen.blocked{padding-inline:6px;gap:3px;font-size:16px}.walkTop .listen.blocked svg{width:18px}.walkTop .helloLine b{font-size:18px}}
 </style>
 <header><b onclick="go('start')"><span class="brandmark">✳</span> 곁에 문화산책</b><span class="cityTag">서울시</span></header><main id="app"></main><nav aria-label="주 메뉴"></nav><aside role="status" id="toast"></aside>
 <script>
@@ -153,7 +157,7 @@ const art='<svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="154" cy="72
 const B=(t,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+t+'</button>',btn=(t,f,c='primary')=>B(t,f,'wide '+c),navs={start:'홈',events:'지도·신청',agent:'AI 도우미'};
 const date=(d=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(d),tm=()=>new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'}).format(new Date()),fmt=p=>p.d.replace(/-/g,'. ')+'  '+p.t;
 const title=o=>+o===1?'탑골미술관':by(o)[2],guide=o=>info[o]||['복지관','우리 동네 복지관','방문 전 회원 자격과 운영 중인 문화 강좌를 전화로 물어보세요.',source];
-function go(s,o){stopVoice();let lastPage=screen;if(s==='start'&&lastPage!=='brief'){phase='pick';declined=false;choiceKey=''}if(!['payment','payResult'].includes(s))practice=null;if(location.hash&&['start','agent','home','saved','plans','points','events','account'].includes(s)){try{history.replaceState(null,'',location.href.split('#')[0])}catch{}}if(window.mapView){window.mapView.remove();window.mapView=null}if(s==='detail'&&['brief','together','agent','start','home','saved','plans','events'].includes(screen))back=screen;if(o)id=String(o);screen=s;render();scrollTo(0,0);if(s==='start'&&phase==='pick'&&!document.hidden)speakGuide(welcomeText())}
+function go(s,o){const firstTouch=screen==='start'&&!!pendingLine;stopVoice();let lastPage=screen;if(s==='start'&&lastPage!=='brief'){phase='pick';declined=false;choiceKey=''}if(!['payment','payResult'].includes(s))practice=null;if(location.hash&&['start','agent','home','saved','plans','points','events','account'].includes(s)){try{history.replaceState(null,'',location.href.split('#')[0])}catch{}}if(window.mapView){window.mapView.remove();window.mapView=null}if(s==='detail'&&['brief','together','agent','start','home','saved','plans','events'].includes(screen))back=screen;if(o)id=String(o);screen=s;render();scrollTo(0,0);guidePage(s,firstTouch,lastPage)}
 function render(){if(window.mapView){window.mapView.remove();window.mapView=null}document.querySelector('nav').innerHTML=Object.entries(navs).map(([k,t])=>B(t,"go('"+k+"')",(screen===k||k==='agent'&&['payment','payResult'].includes(screen)||k==='events'&&['home','detail','make','booking','receipt'].includes(screen)||k==='start'&&['saved','account','points','plans','brief','together'].includes(screen))?'on':'')).join('');app.innerHTML=({start,brief,together,agent,home,detail,plans,saved,points,make,reply,answer,events,account,booking,receipt,payment,payResult})[screen]();if(screen==='home')list();if(screen==='events')drawNear(); if(screen==='detail')enhance(); if(screen==='plans'){tickets();app.insertAdjacentHTML('afterbegin',B('‹ 홈으로',"go('start')",'plain'))}}
 const guList=Object.keys(bounds).sort((a,b)=>a.localeCompare(b,'ko'));
 function saved(){return '<h1>찜한 곳</h1>'+ (db.fav.map(i=>card(by(i))).join('')||'<p>장소 상세 화면에서 찜을 누르면 여기에 모입니다.</p>'+btn('장소 찾기',"go('home')"))}
@@ -392,39 +396,87 @@ const peopleIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const soundIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14"/></svg>'
 const askLine='다른 활동 추천드릴까요?'
 function soundButton(){return '<button id="playGuide" class="listen" onclick="listenNow()">'+soundIcon+'<span>음성 듣기</span></button>'}
+let pendingLine='',retrying=false,resumeLine=''
+const interactive='button,a,input,select,textarea,summary,[onclick],[role="button"]'
 function voiceLabel(state){
  voiceState=state
- let el=$('#playGuide span');if(el)el.closest('button').classList.toggle('blocked',state==='blocked')
- if(el)el.textContent=({ready:'음성 듣기',playing:'멈추기',ended:'다시 듣기',blocked:'눌러서 듣기',missing:'음성 안내 불가'})[state]
+ const el=$('#playGuide')
+ const city=$('header .cityTag')
+ if(city){
+  const active=state==='playing'&&!el
+  city.hidden=active
+  if(!active)$('header .stopGuide')?.remove()
+  else if(!$('header .stopGuide'))city.insertAdjacentHTML('afterend',B('음성 멈추기','stopVoice()','listen stopGuide'))
+ }
+ if(el){
+  el.classList.toggle('blocked',state==='blocked')
+  el.querySelector('span').textContent=({ready:'음성 듣기',playing:'멈추기',ended:'다시 듣기',blocked:'화면 어디든 눌러 듣기',missing:'음성 안내 불가'})[state]
+ }
 }
 function stopVoice(){
  ++voiceSession;clearTimeout(quietTimer);clearTimeout(voiceFallback)
+ pendingLine='';retrying=false;resumeLine=''
  if(window.speechSynthesis)speechSynthesis.cancel()
  voiceLabel('ready')
 }
 function waitForChoice(){
  clearTimeout(quietTimer)
- if(screen!=='start'||phase!=='pick'||declined||document.hidden)return
+ if(screen!=='start'||phase!=='pick'||declined||document.hidden||pendingLine||voiceState==='playing')return
  quietTimer=setTimeout(()=>{if(screen==='start'&&phase==='pick'&&!document.hidden&&!declined)askAnother()},14000)
 }
 function speakGuide(line,manual=false){
  stopVoice()
- const noVoice=()=>{voiceLabel('missing');if(manual)say('이 기기에서 한국어 음성을 재생할 수 없어요. 화면의 글을 확인해 주세요.');waitForChoice()}
- if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return noVoice()
  const session=voiceSession
+ const noVoice=()=>{pendingLine='';retrying=false;voiceLabel('missing');if(manual)say('이 기기에서 한국어 음성을 재생할 수 없어요. 화면의 글을 확인해 주세요.');waitForChoice()}
+ if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return noVoice()
+ if(document.hidden){resumeLine=line;return}
+ pendingLine=line;retrying=manual
+ const blocked=()=>{if(session!==voiceSession)return;clearTimeout(voiceFallback);retrying=false;voiceLabel('blocked')}
  try{
  const u=new SpeechSynthesisUtterance(line)
  u.lang='ko-KR';u.rate=.93
  const voices=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('ko'))
  if(voices.length)u.voice=voices.find(v=>/Yuna|유나/.test(v.name))||voices.find(v=>v.default)||voices.find(v=>v.localService)||voices[0]
- u.onstart=()=>{if(session!==voiceSession)return;clearTimeout(voiceFallback);clearTimeout(quietTimer);voiceLabel('playing')}
- u.onend=()=>{if(session!==voiceSession)return;clearTimeout(voiceFallback);voiceLabel('ended');waitForChoice()}
- u.onerror=e=>{if(session!==voiceSession)return;clearTimeout(voiceFallback);if(e.error==='not-allowed'){voiceLabel('blocked');waitForChoice()}else noVoice()}
- voiceFallback=setTimeout(()=>{if(session===voiceSession&&voiceState==='ready'){voiceLabel('blocked');waitForChoice()}},2200)
+ u.onstart=()=>{if(session!==voiceSession)return;pendingLine='';retrying=false;clearTimeout(voiceFallback);clearTimeout(quietTimer);voiceLabel('playing')}
+ u.onend=()=>{if(session!==voiceSession)return;clearTimeout(voiceFallback);if(pendingLine)return blocked();voiceLabel('ended');waitForChoice()}
+ u.onerror=e=>{if(session!==voiceSession)return;clearTimeout(voiceFallback);if(e.error==='not-allowed'||(!manual&&pendingLine))blocked();else noVoice()}
+ voiceFallback=setTimeout(()=>{if(session===voiceSession&&pendingLine)blocked()},1800)
  speechSynthesis.speak(u)
- }catch{noVoice()}
+ }catch{if(manual)noVoice();else blocked()}
+}
+// A browser may defer or reject speech until a trusted interaction. Do not
+// intercept a control's own click or repeat a guide for the same tap.
+function startOnTouch(e){
+ if(!pendingLine||retrying||document.hidden||!e.isTrusted||e.defaultPrevented||e.target.closest?.(interactive))return
+ if(e.type==='pointerup'&&e.pointerType!=='touch')return
+ if(e.type==='touchend'&&window.PointerEvent&&voiceState!=='blocked')return
+ if(e.type==='click'&&e.detail>0&&Date.now()-touchRetryAt<600&&voiceState!=='blocked')return
+ if(e.type!=='click')touchRetryAt=Date.now()
+ speakGuide(pendingLine,true)
+}
+let touchRetryAt=0
+for(const type of ['pointerup','touchend','click'])document.addEventListener(type,startOnTouch,{passive:true})
+function guidePage(s,firstTouch,from){
+ if(s==='start'&&phase==='pick'){speakGuide(welcomeText());return}
+ if(s==='agent'&&showChoices){
+  const rows=fitChoices()
+  return speakGuide(rows.length?'조건에 맞는 활동이 '+rows.length+'개 있어요. 첫 번째는 '+programs[rows[0].i].name+'입니다.':'조건에 맞는 활동이 없어요. 취향이나 검색 조건을 바꿔 보세요.')
+ }
+ if(s==='booking'&&stage===0&&from!=='brief'){
+  const e=programs[ei]
+  if(state(e)!==0||!dayPick)return speakGuide(e.name+'. '+(state(e)===2?'접수가 마감됐어요.':state(e)===1?'아직 접수 전이에요.':'선택할 날짜가 없어요.'))
+  return speakGuide(detailsText({i:ei,e,place:e.id,d:dayPick,t:slot,n:qty}))
+ }
+ if(s==='together'){
+  const r=recommendations()[0]
+  return speakGuide((firstTouch?'안녕하세요. ':'')+'같이가요입니다. '+(r.visit?'함께 갈 시설을 골라 보세요.':'첫 번째 추천은 '+recName(r)+'입니다. 아는 분께 먼저 물어보세요.'))
+ }
+ if(!firstTouch)return
+ const page={home:'시설 찾기입니다. 원하는 동네나 시설을 골라 주세요.',points:'산책 포인트입니다. 현재 체험 잔액은 '+balance()+'포인트예요.',agent:'AI 도우미입니다. 원하는 취향과 시간대를 골라 보세요.',events:'지도 신청입니다. 지도 아래에서 활동을 골라 주세요.'}[s]
+ if(page)speakGuide('안녕하세요. '+page)
 }
 function listenNow(){
+ if(pendingLine)return speakGuide(pendingLine,true)
  if(voiceState==='playing'){stopVoice();declined=true;return}
  speakGuide(screen==='brief'?detailsText(cur):phase==='ask'?askLine:phase==='selected'?'선택하셨습니다. 다음을 누르면 자세히 알려 드릴게요.':welcomeText(),true)
 }
@@ -461,7 +513,11 @@ function showPhase(target,focus){
  stopVoice();phase=target;render()
  if(focus)document.querySelector(focus)?.focus({preventScroll:true})
 }
-function selectRec(){showPhase('selected','.walkActions .prime');speakGuide('선택하셨습니다. 다음을 누르면 자세히 알려 드릴게요.')}
+function selectRec(){
+ const first=!!pendingLine
+ showPhase('selected','.walkActions .prime')
+ speakGuide((first?'안녕하세요. '+recName(cur)+' 선택을 확인했어요.':'선택하셨습니다.')+' 다음을 누르면 자세히 알려 드릴게요.')
+}
 function askAnother(){
  const keepFocus=document.activeElement?.id==='recPick'
  showPhase('ask',keepFocus?'#recPick':null);speakGuide(askLine)
@@ -487,8 +543,18 @@ function together(){
  const rows=recommendations().filter(x=>!x.visit)
  return '<div class="helloLine"><h1>같이가요</h1>'+B('초대 내역',"go('plans')",'soft')+'</div><p>아는 분에게 먼저 물어보세요. 초대 문장을 복사하거나 링크를 직접 보낼 수 있어요.</p>'+rows.slice(0,4).map(x=>'<article><small>'+by(x.place)[1]+' · '+cost(x)+'</small><h2>'+recName(x)+'</h2><p>'+title(x.place)+'<br>'+recDate(x)+'</p>'+btn('아는 분께 먼저 묻기',+x.place>=103?'courseAsk('+x.i+')':'askFriend('+x.i+",'"+x.d+"','"+x.t+"',"+x.n+')')+'</article>').join('')+btn('다른 시설에서 만나기',"go('home')",'soft')
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();else if(screen==='start')waitForChoice()})
-window.addEventListener('pagehide',stopVoice)
+function suspendGuide(){
+ const queued=pendingLine||resumeLine
+ stopVoice();resumeLine=queued
+}
+function resumeGuide(){
+ if(document.hidden)return
+ if(resumeLine)speakGuide(resumeLine)
+ else if(screen==='start')waitForChoice()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?suspendGuide():resumeGuide())
+window.addEventListener('pagehide',suspendGuide)
+window.addEventListener('pageshow',e=>{if(e.persisted)resumeGuide()})
 
 const cityBounds=[[37.42,126.757],[37.71,127.188]]
 function withinSeoul(y,x){
